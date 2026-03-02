@@ -10,6 +10,7 @@
 
 
 ## ToDo
-
+[ ] - Add PAR/glob ratio
+[ ] - Add UVb/glob ratio
 # List of sites to add to vis/station
 - Might need to add met to stations.
