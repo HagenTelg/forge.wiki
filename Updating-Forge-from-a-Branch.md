@@ -33,6 +33,8 @@ Once the UI looks good, you can update the backend processing engine.
 Step 4: Update the Scripts
 
 While still on aeroproc and logged in as aerosol, you need to manually update the scripts and unit files.
+In order to have permission to pull you may need to ssh this way:
+    ssh -A aerosol@aeroproc 
 
     Navigate to the scripts directory:
     cd /aer/prg/forge/scripts
