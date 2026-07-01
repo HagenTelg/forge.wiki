@@ -1,70 +1,80 @@
-# Testing Guide: Local Forge Archive Server & State Modifications
+## **Testing Forge Locally**
 
-This guide outlines the process for testing modifications to existing state (such as adding or merging stations) using a local instance of the `forge-archive-server`. 
+This guide outlines the exact sequence to format, ingest, edit, and visualize station data in the Forge ecosystem.
 
-> **⚠️ IMPORTANT:** All steps below should be performed on your **local checked-out copy** of Forge. Do not modify the "live" main copy when adjusting state paths for this test.
+## Phase 0: Pre-Process the Raw Data
 
-## Prerequisites
-* A local branch/checkout of the Forge repository.
-* Terminal access.
+Before touching the Forge tools, your raw data files must perfectly match the system's strict expectations.
 
----
+**Format the Timestamps:** 
 
-## Step 1: Configure the Local Archive Server
-First, you need to create a temporary configuration file to run a separate archive server.
+Open your raw data file (e.g., in Excel, Python, or a text editor) and convert any custom datetime strings (like 4/6/26 0:01) into the standard 24-hour SQL format:
 
-1. Create a configuration file in any directory (e.g., `archive-config.ini`).
-2. Add the following configuration block:
-   ```ini
-   [archive]
-   storage_directory = "/tmp/forge-storage"
-   socket = "/tmp/forge-archive.sock"
-   ```
+   *Expected Format: YYYY-MM-DD HH:MM:SS (e.g., 2026-04-06 00:01:00).*
 
-## Step 2: Start the Archive Server
-Open your first terminal and start the server manually using the configuration file you just created:
+   **Name the File Correctly:**
+   The filename must match the ingest regex.
 
-```bash
-forge-archive-server --debug 
-```
-*(Leave this terminal running in the background).*
+   *Expected Format: radsys.[station].[YYYY][MM][DD].csv (e.g., radsys.clamps3.20260406.csv).*
 
-## Step 3: Set Up Your Test Environment
-Open a **second terminal** to execute your test commands.
+   **Stage the File One Level Deep:** 
+   The ingest script only searches exactly one subfolder deep, and that folder must be a valid year.
 
-1. Export the archive socket path to match your configuration:
-   ```bash
-   export FORGE_ARCHIVE=unix:/tmp/forge-archive.sock
-   ```
+   *Expected Path: /Users/soldo/Documents/tmp/2026/radsys.clamps3.20260406.csv*
 
-2. Modify the state paths in your local code. Since you are extending *existing* state (rather than creating entirely new state, which could just be deleted before deployment), point the state file to a temporary location. 
-   *For example, update your code to reflect:*
-   ```python
-   STATE_FILE = "/tmp/grad_basemod"
-   ```
+## Phase 1: Stand Up the Core Infrastructure
 
-## Step 4: Prepare Existing Edits (Merge Scenarios Only)
-If you are testing stations that will merge with ones that already have existing edits, you must pull in the current data *before* running the merge script.
+The order of operations is critical. The master server must create the socket before any other program tries to connect.
 
-1. Copy the existing edits from `aerodb-e` to your temporary storage:
-   ```bash
-   cp /data/archive/edits/STN/*.nc /tmp/forge-storage/
-   ```
+   **Start the Master Archive Server (Terminal 1):**
+   
+	forge-archive-server --socket /var/lib/forge/archive/forge-archive.sock --debug
 
-## Step 5: Execute the Scripts
-With your environment variables set and data in place, run your scaling and modification scripts:
+**Start the Updater Daemon (Terminal 2):**
+    This daemon sits in the background waiting for raw data and edit rules.
 
-```bash
-./radiation_scaled sfx
-./grad_basemod
-```
+    forge-archive-edited-updater --server-socket /var/lib/forge/archive/forge-archive.sock --control-socket /Users/soldo/Documents/tmp/update-control.sock --state-path /Users/soldo/Documents/tmp/forge-state --debug
 
-## Step 6: Verify and Inspect
-Once the scripts complete, verify that the state modifications and merges were successful. You can do this in two ways:
+## Phase 2: Ingest the Raw Data
 
-* **Manual File Inspection:** Check the raw edit files and data generated in your temporary storage directory (`/tmp/forge-storage`). 
-  * *Note for Merges:* Explicitly verify that the `grad_basemod` script did not overwrite or delete any of the existing edits you copied over in Step 4.
-* **Visual Inspection:** Start your local web instance using the same archive config to confirm things look correct in the UI:
-  ```bash
-  forge-vis
-  ```
+Now we feed the formatted ingredients into the system.
+
+**Run the Ingest Script (Terminal 3):**
+Point the script to the parent directory containing your year folder (do not point it directly at the year folder or the file).
+
+    cd /Users/soldo/Documents/forge-scripts/ingest
+    ./radiation_scaled clamps3 /Users/soldo/Documents/tmp/
+
+## Phase 3: Compile the Edit Rules
+
+
+   Add your edit instructions for clamps3 to your configuration file (e.g., surfmod.dat).
+
+   Run the Compiler (Terminal 3):
+    Always use the ignore flag so it doesn't skip the file based on the last-modified timestamp.
+    Bash
+
+    ./grad_mod --ignore-modified
+
+   *(Behind the scenes: The moment this finishes, the Updater Daemon in Terminal 2 will wake up, see the new raw data, see the new edit rules, and build the edited/2026/ folder).*
+
+## Phase 4: Launch the Visualizer
+
+The dashboard relies on a settings.toml. You must launch the visualizer from the exact directory where that file lives so it can find it.
+
+   **Navigate to the Config Directory (Terminal 4):**
+
+    cd /Users/soldo/Documents/forge/forge/vis
+
+   **Start the Visualizer:**
+    Explicitly pass the configuration file.
+    
+    forge-vis --archive-socket /var/lib/forge/archive/forge-archive.sock --config settings.toml --debug
+
+   **View the Dashboard:**
+
+   Open your web browser and go to http://127.0.0.1:8000.
+
+   Ensure settings.toml actually grants your local IP access to clamps3.
+
+   Toggle between the "Raw" and "Clean" data profiles to verify your edits were applied.
