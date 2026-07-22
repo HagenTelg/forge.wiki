@@ -41,9 +41,9 @@ Now we feed the formatted ingredients into the system.
 
 **Run the Ingest Script (Terminal 3):**
 Point the script to the parent directory containing your year folder (do not point it directly at the year folder or the file).
+NOTE: All scripts must be run in the same directory as settings.toml.By default this is located in "forge/forge-vis"
 
-    cd /Users/soldo/Documents/forge-scripts/ingest
-    ./radiation_scaled clamps3 /Users/soldo/Documents/tmp/
+    /Users/soldo/Documents/forge-scripts/ingest/radiation_scaled brw /Users/soldo/Documents/tmp/brw
 
 ## Phase 3: Compile the Edit Rules
 
@@ -57,6 +57,11 @@ Point the script to the parent directory containing your year folder (do not poi
     ./grad_mod --ignore-modified
 
    *(Behind the scenes: The moment this finishes, the Updater Daemon in Terminal 2 will wake up, see the new raw data, see the new edit rules, and build the edited/2026/ folder).*
+
+## Phase 4: Apply the edits
+This is optional, but if you would like to apply edits from grad_mod you must run this script...
+
+forge-archive-put /var/lib/forge/archive/data/brw/raw/2026/*.nc
 
 ## Phase 4: Launch the Visualizer
 
