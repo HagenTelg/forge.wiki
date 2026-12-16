@@ -1,9 +1,3 @@
-## Install forge locally (simple)
-Objective: Install forge on an arbitrary computer/server
-
-## Install forge locally for testing operational data
-Objective: Install forge on an arbitrary computer/server
-
 ## Setup a local test version for forge
 Objective: You want to hack in forge. What is the right proceedure to do so?
 
